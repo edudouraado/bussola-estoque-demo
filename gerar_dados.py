@@ -48,14 +48,15 @@ BAIRROS = [
     "Trevo", "Umarizal", "Vale Verde", "Várzea", "Vila Nova",
 ]
 
-# nomes genéricos (princípios ativos e tipos de item, sem marcas), com apresentações plausíveis
+# nomes genéricos (princípios ativos e tipos de item, sem marcas), com apresentações plausíveis.
+# Sem controlados nem antibióticos: eles têm regras próprias e não entram em sugestão automática.
 NOMES = {
     "Ético": {"Losartana": ["50mg cx 30", "100mg cx 30"], "Atorvastatina": ["10mg cx 30", "20mg cx 30", "40mg cx 30"],
               "Metformina": ["500mg cx 30", "850mg cx 30"], "Sinvastatina": ["20mg cx 30", "40mg cx 30"],
               "Rosuvastatina": ["10mg cx 30", "20mg cx 30"], "Levotiroxina": ["25mcg cx 30", "50mcg cx 30", "100mcg cx 30"],
-              "Clonazepam": ["2mg cx 30", "gotas 20ml"], "Sertralina": ["50mg cx 30", "100mg cx 30"],
-              "Escitalopram": ["10mg cx 30", "20mg cx 30"], "Amoxicilina": ["500mg cx 21", "875mg cx 14"],
-              "Azitromicina": ["500mg cx 3", "susp. 600mg"], "Pantoprazol": ["20mg cx 28", "40mg cx 28"],
+              "Atenolol": ["25mg cx 30", "50mg cx 30"], "Alopurinol": ["100mg cx 30", "300mg cx 30"],
+              "Bisoprolol": ["5mg cx 30", "10mg cx 30"], "Montelucaste": ["5mg cx 30", "10mg cx 30"],
+              "Candesartana": ["8mg cx 30", "16mg cx 30"], "Pantoprazol": ["20mg cx 28", "40mg cx 28"],
               "Valsartana": ["80mg cx 30", "160mg cx 30"], "Anlodipino": ["5mg cx 30", "10mg cx 30"]},
     "Genéricos": {"Dipirona": ["500mg cx 10", "gotas 20ml"], "Paracetamol": ["500mg cx 20", "750mg cx 20"],
                   "Ibuprofeno": ["400mg cx 10", "600mg cx 20"], "Loratadina": ["10mg cx 12", "xarope 100ml"],

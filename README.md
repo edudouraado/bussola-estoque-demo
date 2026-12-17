@@ -8,6 +8,8 @@ Dashboard de **saúde do estoque e sugestões de transferência entre lojas** pa
 
 ![Prévia do dashboard](docs/preview.png)
 
+**Ver funcionando:** [bussola-estoque-demo.vercel.app](https://bussola-estoque-demo.vercel.app)
+
 ## O problema
 
 Numa rede com dezenas de lojas, o mesmo produto costuma estar **sobrando** em uma loja (parado, em excesso ou perto do vencimento) e **faltando** em outra.
@@ -36,6 +38,9 @@ Encontrar esses pares na mão, em planilhas, é lento e cheio de erro. O resulta
 | Destino | precisa ter venda do produto nos últimos 90 dias e não pode passar de 90 dias de cobertura |
 | Prioridade | destinos abaixo do mínimo primeiro (críticos); origens na ordem pré-vencido → parado → excesso |
 | Capacidade | a capacidade de cada destino é dividida entre as origens, sem transferir mais do que cabe |
+
+A rede fictícia tem 40 lojas e 2.600 produtos. No painel, **item** é um produto em uma loja, por isso o total passa de 50 mil.
+Medicamentos controlados e antibióticos ficam de fora, porque têm regras próprias de movimentação.
 
 ## Stack
 
