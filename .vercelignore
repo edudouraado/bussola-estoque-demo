@@ -1,0 +1,4 @@
+# A Vercel serve só o site estático; os scripts Python ficam fora do deploy
+*.py
+__pycache__/
+docs/
