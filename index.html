@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bússola Estoque · Demo</title>
+<meta name="claude:search" content="Dashboard de saúde do estoque de uma rede fictícia de 40 farmácias: valor parado, excesso, ruptura, cobertura em dias, situação do estoque mínimo e sugestões de transferência entre lojas. Filtros por loja, categoria e tipo de transferência; tabela ordenável. Visual escuro em preto e azul, estilo painel de BI.">
+<meta name="description" content="Dashboard de saúde do estoque e sugestões de transferência entre lojas de uma rede de farmácias (dados fictícios).">
+<script src="vendor/chart.umd.js"></script>
+<style>
+  :root {
+    --page: #0b0b0b; --surface: #151515; --surface-2: #1d1d1d;
+    --ink: #efefef; --ink-2: #9c9c9c; --grid: #2a2a2a; --axis: #474747;
+    --border: rgba(255,255,255,.09);
+    --accent: #338ced; --accent-2: #84b9f3; --accent-soft: rgba(51,140,237,.14);
+    --muted-bar: #4a4a4a;
+    --st-crit: #dc3c3d; --st-serious: #f18a59; --st-good: #53c556;
+    --sit-sem: #dc3c3d; --sit-abaixo: #f18a59; --sit-no: #6b6b6b; --sit-acima: #338ced;
+    --tipo-exc: #338ced; --tipo-par: #e76624; --tipo-pre: #00a888;
+    color-scheme: dark;
+  }
+  [data-theme="light"] {
+    --page: #f5f6f8; --surface: #ffffff; --surface-2: #f0f2f5;
+    --ink: #191919; --ink-2: #5f6368; --grid: #e7e7e7; --axis: #c2c2c2;
+    --border: rgba(11,11,11,.10);
+    --accent: #257de0; --accent-2: #1b64be; --accent-soft: rgba(37,125,224,.10);
+    --muted-bar: #c9c9c9;
+    --sit-no: #a3a3a3; --sit-acima: #257de0;
+    --tipo-exc: #257de0; --tipo-par: #f47230; --tipo-pre: #00b894;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink);
+    font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 24px 20px 48px; }
+  header { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 18px; }
+  .logo { width: 40px; height: 40px; border-radius: 10px; background: #000; border: 1px solid #1e3a5f;
+    display: grid; place-items: center; flex: none; }
+  .logo svg { width: 26px; height: 26px; }
+  h1 { font-size: 20px; margin: 0; letter-spacing: -.01em; }
+  .sub { color: var(--ink-2); font-size: 13px; }
+  .badge { font-size: 12px; padding: 3px 9px; border-radius: 999px; background: var(--accent-soft);
+    color: var(--accent-2); border: 1px solid var(--border); white-space: nowrap; }
+  [data-theme="light"] .badge { color: var(--accent-2); }
+  .spacer { flex: 1; }
+  .btn { background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: 8px;
+    padding: 7px 12px; font: inherit; font-size: 13px; cursor: pointer; text-decoration: none; }
+  .btn:hover { background: var(--surface-2); }
+
+  .filters { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 16px;
+    padding: 10px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+  .filters label { font-size: 12px; color: var(--ink-2); display: flex; align-items: center; gap: 6px; }
+  select, input[type=search] { background: var(--surface-2); color: var(--ink); border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 13px; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .seg button { background: var(--surface-2); color: var(--ink-2); border: 0; padding: 6px 10px; font: inherit;
+    font-size: 13px; cursor: pointer; border-right: 1px solid var(--border); }
+  .seg button:last-child { border-right: 0; }
+  .seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+  #limpar { margin-left: auto; }
+
+  .kpis { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 12px; }
+  .tile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+  .tile .lbl { font-size: 12px; color: var(--ink-2); }
+  .tile .val { font-size: 26px; font-weight: 650; letter-spacing: -.02em; margin: 4px 0 2px; }
+  .tile .det { font-size: 12px; color: var(--ink-2); }
+  .tile.hero { background: linear-gradient(135deg, #0d2340, var(--surface) 70%); border-color: #1e3a5f; }
+  [data-theme="light"] .tile.hero { background: linear-gradient(135deg, #e3efff, var(--surface) 70%); border-color: #b6d5f8; }
+  .tile .ico { display: inline-block; width: 8px; height: 8px; border-radius: 2px; margin-right: 6px; vertical-align: 1px; }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+  .card h2 { font-size: 14px; margin: 0; font-weight: 600; }
+  .card .hint { font-size: 12px; color: var(--ink-2); margin: 2px 0 10px; }
+  .chart { position: relative; height: 270px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--ink-2); margin-bottom: 8px; }
+  .legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px;
+    background: var(--c); margin-right: 5px; vertical-align: -1px; }
+
+  .tipos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 10px 0 12px; }
+  .tipo { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: var(--surface-2); }
+  .tipo b { display: block; font-size: 18px; margin-top: 2px; }
+  .tipo .lbl::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px;
+    background: var(--c); margin-right: 6px; vertical-align: -1px; }
+  .tipo .lbl { font-size: 12px; color: var(--ink-2); }
+
+  .tablebar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+  .tablebar .sub { margin-left: auto; }
+  .tbl { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 8px 10px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--grid); }
+  th { font-size: 12px; color: var(--ink-2); font-weight: 600; background: var(--surface-2); position: sticky; top: 0; cursor: pointer; user-select: none; }
+  th.num, td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  tbody tr:hover { background: var(--accent-soft); }
+  .pill { font-size: 11px; padding: 2px 7px; border-radius: 999px; border: 1px solid var(--border); }
+  .pill::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 2px; background: var(--c); margin-right: 5px; }
+  .crit { color: var(--st-crit); font-weight: 600; font-size: 12px; }
+  .crit::before { content: "▲ "; }
+  .arrow { color: var(--ink-2); }
+  .scroll { max-height: 440px; overflow: auto; }
+
+  details.regras { margin-top: 12px; }
+  details.regras summary { cursor: pointer; font-weight: 600; }
+  details.regras ul { color: var(--ink-2); margin: 8px 0 0; padding-left: 18px; }
+  footer { color: var(--ink-2); font-size: 12px; margin-top: 18px; display: flex; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
+  .sr { position: absolute; left: -9999px; }
+
+  @media (max-width: 1100px) { .kpis { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 820px) { .grid2, .tipos { grid-template-columns: 1fr; } .kpis { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="logo" aria-hidden="true">
+      <svg viewBox="0 0 32 32" fill="none" stroke="#338ced" stroke-width="3.2" stroke-linecap="round">
+        <path d="M13 7H5v18h8M5 16h6"/><path d="M18 7c6.5 0 10 3.6 10 9s-3.5 9-10 9"/>
+      </svg>
+    </div>
+    <div>
+      <h1>Bússola Estoque</h1>
+      <div class="sub">Saúde do estoque e sugestões de transferência entre lojas · <span id="dataRef"></span></div>
+    </div>
+    <span class="badge" title="Nenhum dado real de empresa é usado nesta demonstração">Dados fictícios</span>
+    <div class="spacer"></div>
+    <button class="btn" id="tema" type="button" aria-label="Alternar tema claro/escuro">☀︎ Tema claro</button>
+    <a class="btn" href="https://github.com/edudouraado/bussola-estoque-demo" target="_blank" rel="noopener">GitHub</a>
+  </header>
+
+  <section class="filters" aria-label="Filtros">
+    <label>Loja <select id="fLoja"><option value="">Todas as lojas</option></select></label>
+    <label>Categoria <select id="fCat"><option value="">Todas</option></select></label>
+    <label>Transferência
+      <span class="seg" id="fTipo" role="group">
+        <button type="button" data-v="" aria-pressed="true">Todas</button>
+        <button type="button" data-v="Excesso" aria-pressed="false">Excesso</button>
+        <button type="button" data-v="Parado 180d" aria-pressed="false">Parado 180d</button>
+        <button type="button" data-v="Pré-vencido" aria-pressed="false">Pré-vencido</button>
+      </span>
+    </label>
+    <button class="btn" id="limpar" type="button">Limpar filtros</button>
+  </section>
+
+  <section class="kpis" aria-label="Indicadores">
+    <div class="tile hero"><div class="lbl">Realocável por transferência</div><div class="val" id="kRealoc">–</div><div class="det" id="kRealocDet">–</div></div>
+    <div class="tile"><div class="lbl">Valor em estoque (custo)</div><div class="val" id="kValor">–</div><div class="det" id="kValorDet">–</div></div>
+    <div class="tile"><div class="lbl"><span class="ico" style="background:var(--tipo-par)"></span>Parado há 180+ dias</div><div class="val" id="kParado">–</div><div class="det" id="kParadoDet">–</div></div>
+    <div class="tile"><div class="lbl"><span class="ico" style="background:var(--tipo-exc)"></span>Excedente acima de 90 dias</div><div class="val" id="kExc">–</div><div class="det" id="kExcDet">–</div></div>
+    <div class="tile"><div class="lbl"><span class="ico" style="background:var(--st-crit)"></span>Ruptura</div><div class="val" id="kRup">–</div><div class="det" id="kRupDet">–</div></div>
+  </section>
+
+  <section class="grid2">
+    <div class="card">
+      <h2>Evolução do estoque parado</h2>
+      <div class="hint" id="evoHint">Valor de itens sem venda há 180+ dias, rede inteira</div>
+      <div class="chart"><canvas id="cEvo" role="img" aria-label="Gráfico de linha da evolução do estoque parado"></canvas></div>
+    </div>
+    <div class="card">
+      <h2>Lojas com mais estoque parado</h2>
+      <div class="hint">Top 10 em R$ · clique numa barra para filtrar a loja</div>
+      <div class="chart"><canvas id="cLojas" role="img" aria-label="Ranking de lojas por estoque parado"></canvas></div>
+    </div>
+  </section>
+
+  <section class="grid2">
+    <div class="card">
+      <h2>Cobertura do estoque</h2>
+      <div class="hint">SKUs por dias de cobertura (estoque ÷ venda média diária dos últimos 90 dias)</div>
+      <div class="chart"><canvas id="cCob" role="img" aria-label="Distribuição de SKUs por faixa de cobertura"></canvas></div>
+    </div>
+    <div class="card">
+      <h2>Situação do estoque mínimo por categoria</h2>
+      <div class="hint">% dos SKUs com mínimo cadastrado</div>
+      <div class="legend" id="legSit"></div>
+      <div class="chart" style="height:246px"><canvas id="cSit" role="img" aria-label="Situação do estoque mínimo por categoria"></canvas></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Sugestões de transferência</h2>
+    <div class="hint">Origem com sobra (excesso, parado ou pré-vencido) → destino que vende o produto, sem passar de 90 dias de cobertura. Destinos abaixo do mínimo têm prioridade (▲ crítico).</div>
+    <div class="tipos" id="tipos"></div>
+    <div class="tablebar">
+      <input type="search" id="busca" placeholder="Buscar produto ou código…" aria-label="Buscar produto">
+      <label class="sub" style="margin-left:0"><input type="checkbox" id="soCrit"> Só destinos críticos</label>
+      <span class="sub" id="tblInfo"></span>
+    </div>
+    <div class="tbl scroll">
+      <table>
+        <thead><tr>
+          <th data-k="tipo">Tipo</th><th data-k="origem">Origem</th><th></th><th data-k="destino">Destino</th>
+          <th data-k="desc">Produto</th><th data-k="cat">Categoria</th>
+          <th class="num" data-k="qtd">Qtd</th><th class="num" data-k="custo_total">Custo (R$)</th>
+          <th class="num" data-k="cob_antes">Cobertura antes</th><th class="num" data-k="cob_depois">Depois</th><th>Prioridade</th>
+        </tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+    <details class="regras">
+      <summary>Regras usadas nas sugestões</summary>
+      <ul id="regras"></ul>
+    </details>
+  </section>
+
+  <footer>
+    <span id="aviso"></span>
+    <span>Python (geração de dados e regras de alocação) · HTML + Chart.js · por Eduardo Dourado</span>
+  </footer>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const brl = v => v.toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+const brlK = v => Math.abs(v) >= 1e6 ? "R$ " + (v / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 2 }) + " mi"
+                : Math.abs(v) >= 1e3 ? "R$ " + (v / 1e3).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " mil" : brl(v);
+const int = v => Math.round(v).toLocaleString("pt-BR");
+const pct = v => (v * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%";
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const esc = t => String(t).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+const dataBR = iso => { const [y, m, d] = iso.split("-"); return `${d}/${m}`; };
+
+let D, SUG, state = { loja: "", cat: "", tipo: "", busca: "", soCrit: false, sort: "custo_total", dir: -1 };
+const charts = {};
+
+fetch("dados.json").then(r => r.json()).then(d => {
+  D = d;
+  SUG = d.sugestoes.linhas.map(l => Object.fromEntries(d.sugestoes.colunas.map((c, i) => [c, l[i]])));
+  $("#dataRef").textContent = "retrato de " + new Date(d.meta.data_ref + "T12:00").toLocaleDateString("pt-BR");
+  $("#aviso").textContent = d.meta.aviso;
+  d.lojas.forEach(l => $("#fLoja").add(new Option(l.nome, l.id)));
+  d.meta.categorias.forEach(c => $("#fCat").add(new Option(c, c)));
+  const r = d.meta.regras;
+  $("#regras").innerHTML = [
+    `Cobertura = estoque ÷ (vendas dos últimos ${r.janela_vendas_dias} dias ÷ ${r.janela_vendas_dias}).`,
+    `Excesso: cobertura acima de ${r.excesso_acima_de_dias} dias; só o que passa disso é transferível.`,
+    `Parado: sem venda há ${r.parado_sem_venda_dias} dias ou mais.`,
+    `Pré-vencido: ${r.pre_vencido}.`,
+    `A origem nunca fica zerada: reserva ${r.reserva_origem}.`,
+    `O destino precisa ter venda do produto nos últimos ${r.janela_vendas_dias} dias e não passa de ${r.cobertura_max_destino_dias} dias de cobertura.`,
+    `A capacidade de cada destino é dividida entre as origens; ordem: pré-vencido → parado → excesso.`,
+  ].map(t => `<li>${t}</li>`).join("");
+  bind();
+  render();
+});
+
+function bind() {
+  $("#fLoja").onchange = e => { state.loja = e.target.value; render(); };
+  $("#fCat").onchange = e => { state.cat = e.target.value; render(); };
+  document.querySelectorAll("#fTipo button").forEach(b => b.onclick = () => {
+    state.tipo = b.dataset.v;
+    document.querySelectorAll("#fTipo button").forEach(x => x.setAttribute("aria-pressed", x === b));
+    render();
+  });
+  $("#busca").oninput = e => { state.busca = e.target.value.trim().toLowerCase(); renderTable(); };
+  $("#soCrit").onchange = e => { state.soCrit = e.target.checked; renderTable(); };
+  $("#limpar").onclick = () => {
+    Object.assign(state, { loja: "", cat: "", tipo: "", busca: "", soCrit: false });
+    $("#fLoja").value = ""; $("#fCat").value = ""; $("#busca").value = ""; $("#soCrit").checked = false;
+    document.querySelectorAll("#fTipo button").forEach((x, i) => x.setAttribute("aria-pressed", i === 0));
+    render();
+  };
+  document.querySelectorAll("th[data-k]").forEach(th => th.onclick = () => {
+    const k = th.dataset.k;
+    state.dir = state.sort === k ? -state.dir : (["origem", "destino", "desc", "cat", "tipo"].includes(k) ? 1 : -1);
+    state.sort = k; renderTable();
+  });
+  $("#tema").onclick = () => {
+    const html = document.documentElement;
+    const novo = html.dataset.theme === "dark" ? "light" : "dark";
+    html.dataset.theme = novo;
+    $("#tema").textContent = novo === "dark" ? "☀︎ Tema claro" : "☾ Tema escuro";
+    render();
+  };
+}
+
+const aggs = () => D.agregados.filter(a => (!state.loja || a.loja === state.loja) && (!state.cat || a.cat === state.cat));
+const sugs = () => SUG.filter(s => (!state.loja || s.origem === state.loja || s.destino === state.loja)
+  && (!state.cat || s.cat === state.cat) && (!state.tipo || s.tipo === state.tipo));
+const sum = (arr, f) => arr.reduce((t, x) => t + f(x), 0);
+
+function render() {
+  Chart.defaults.color = css("--ink-2");
+  Chart.defaults.borderColor = css("--grid");
+  Chart.defaults.font.family = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  Chart.defaults.plugins.tooltip.backgroundColor = css("--surface-2");
+  Chart.defaults.plugins.tooltip.titleColor = css("--ink");
+  Chart.defaults.plugins.tooltip.bodyColor = css("--ink");
+  Chart.defaults.plugins.tooltip.borderColor = css("--border");
+  Chart.defaults.plugins.tooltip.borderWidth = 1;
+  Chart.defaults.plugins.tooltip.padding = 10;
+  renderKpis(); renderEvo(); renderLojas(); renderCob(); renderSit(); renderTipos(); renderTable();
+}
+
+function renderKpis() {
+  const A = aggs(), S = sugs();
+  const valor = sum(A, a => a.valor), parado = sum(A, a => a.valor_parado), exc = sum(A, a => a.valor_excesso);
+  const skus = sum(A, a => a.skus), rup = sum(A, a => a.skus_ruptura), parados = sum(A, a => a.skus_parados);
+  const real = sum(S, s => s.custo_total);
+  $("#kRealoc").textContent = brlK(real);
+  $("#kRealocDet").textContent = `${int(S.length)} sugestões · ${int(sum(S, s => s.qtd))} unidades`;
+  $("#kValor").textContent = brlK(valor);
+  $("#kValorDet").textContent = `${int(skus)} SKUs em ${state.loja ? "1 loja" : new Set(A.map(a => a.loja)).size + " lojas"}`;
+  $("#kParado").textContent = brlK(parado);
+  $("#kParadoDet").textContent = `${pct(valor ? parado / valor : 0)} do estoque · ${int(parados)} SKUs`;
+  $("#kExc").textContent = brlK(exc);
+  $("#kExcDet").textContent = `${pct(valor ? exc / valor : 0)} do estoque`;
+  $("#kRup").textContent = int(rup) + " SKUs";
+  $("#kRupDet").textContent = `vendem e estão zerados · ${pct(skus ? rup / skus : 0)}`;
+}
+
+function mk(id, cfg) { if (charts[id]) charts[id].destroy(); charts[id] = new Chart($(id), cfg); }
+
+function renderEvo() {
+  const pts = D.evolucao.map(p => state.loja ? p.lojas[state.loja] : Object.values(p.lojas).reduce((a, b) => a + b, 0));
+  const ini = pts[0], fim = pts[pts.length - 1];
+  $("#evoHint").textContent = `Valor de itens sem venda há 180+ dias · ${state.loja ? "Loja " + state.loja : "rede inteira"} · `
+    + `${fim <= ini ? "queda" : "alta"} de ${brlK(Math.abs(ini - fim))} (${pct(Math.abs(ini - fim) / ini)}) no período`
+    + (state.cat ? " · não filtra por categoria" : "");
+  const acc = css("--accent");
+  mk("#cEvo", {
+    type: "line",
+    data: { labels: D.evolucao.map(p => dataBR(p.data)), datasets: [{
+      data: pts, borderColor: acc, borderWidth: 2, tension: .25, fill: true,
+      backgroundColor: ctx => { const g = ctx.chart.ctx.createLinearGradient(0, 0, 0, 260);
+        g.addColorStop(0, acc + "55"); g.addColorStop(1, acc + "00"); return g; },
+      pointRadius: 4, pointHoverRadius: 6, pointBackgroundColor: acc, pointBorderColor: css("--surface"), pointBorderWidth: 2,
+    }] },
+    options: { maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => " " + brl(c.parsed.y) } } },
+      scales: { x: { grid: { display: false }, border: { color: css("--axis") } },
+                y: { beginAtZero: true, border: { display: false }, ticks: { callback: v => brlK(v) } } } }
+  });
+}
+
+function renderLojas() {
+  const por = {};
+  D.agregados.filter(a => !state.cat || a.cat === state.cat).forEach(a => por[a.loja] = (por[a.loja] || 0) + a.valor_parado);
+  const top = Object.entries(por).sort((a, b) => b[1] - a[1]).slice(0, 10);
+  const nome = id => D.lojas.find(l => l.id === id).nome;
+  const acc = css("--tipo-par"), mute = css("--muted-bar");
+  mk("#cLojas", {
+    type: "bar",
+    data: { labels: top.map(t => nome(t[0])), datasets: [{ data: top.map(t => t[1]),
+      backgroundColor: top.map(t => !state.loja || t[0] === state.loja ? acc : mute),
+      borderRadius: 4, borderSkipped: "start", barPercentage: .72, categoryPercentage: .9 }] },
+    options: { indexAxis: "y", maintainAspectRatio: false,
+      onClick: (e, el) => { if (!el.length) return; const id = top[el[0].index][0];
+        state.loja = state.loja === id ? "" : id; $("#fLoja").value = state.loja; render(); },
+      onHover: (e, el) => e.native.target.style.cursor = el.length ? "pointer" : "default",
+      plugins: { legend: { display: false }, tooltip: { callbacks: { label: c => " " + brl(c.parsed.x) } } },
+      scales: { x: { beginAtZero: true, border: { display: false }, ticks: { callback: v => brlK(v), maxTicksLimit: 5 } },
+                y: { grid: { display: false }, border: { color: css("--axis") }, ticks: { color: css("--ink"), font: { size: 12 } } } } }
+  });
+}
+
+function renderCob() {
+  const fx = D.meta.faixas, A = aggs();
+  const v = fx.map(f => sum(A, a => a.faixas[f]));
+  const cor = f => f === "Ruptura" ? css("--st-crit") : f === "Sem venda 90d" ? css("--muted-bar")
+    : (f === "91–180 d" || f === "> 180 d") ? css("--st-serious") : css("--accent");
+  mk("#cCob", {
+    type: "bar",
+    data: { labels: fx, datasets: [{ data: v, backgroundColor: fx.map(cor), borderRadius: 4, borderSkipped: "start", barPercentage: .8 }] },
+    options: { maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: {
+        label: c => ` ${int(c.parsed.y)} SKUs (${pct(c.parsed.y / v.reduce((a, b) => a + b, 0))})`,
+        afterLabel: c => ({ "Ruptura": "Vende, mas está zerado", "Sem venda 90d": "Com estoque e sem venda no período",
+          "91–180 d": "Excesso: acima de 90 dias", "> 180 d": "Excesso: acima de 180 dias" })[c.label] || "Faixa saudável" } } },
+      scales: { x: { grid: { display: false }, border: { color: css("--axis") }, ticks: { maxRotation: 0, autoSkip: false, font: { size: 11 } } },
+                y: { beginAtZero: true, border: { display: false }, ticks: { callback: v => int(v) } } } }
+  });
+}
+
+function renderSit() {
+  const sits = D.meta.situacoes, cats = state.cat ? [state.cat] : D.meta.categorias;
+  const cores = { "Sem estoque": css("--sit-sem"), "Abaixo do mínimo": css("--sit-abaixo"), "No mínimo": css("--sit-no"), "Acima do mínimo": css("--sit-acima") };
+  $("#legSit").innerHTML = sits.map(s => `<span style="--c:${cores[s]}">${s}</span>`).join("");
+  const base = D.agregados.filter(a => !state.loja || a.loja === state.loja);
+  const tot = {}; cats.forEach(c => tot[c] = {});
+  base.forEach(a => { if (!tot[a.cat]) return; sits.forEach(s => tot[a.cat][s] = (tot[a.cat][s] || 0) + a.sit[s]); });
+  const totCat = c => sits.reduce((t, s) => t + (tot[c][s] || 0), 0) || 1;
+  mk("#cSit", {
+    type: "bar",
+    data: { labels: cats, datasets: sits.map(s => ({ label: s, data: cats.map(c => (tot[c][s] || 0) / totCat(c) * 100),
+      raw: cats.map(c => tot[c][s] || 0), backgroundColor: cores[s], borderColor: css("--surface"), borderWidth: { left: 1, right: 1 },
+      barPercentage: .7 })) },
+    options: { indexAxis: "y", maintainAspectRatio: false,
+      plugins: { legend: { display: false }, tooltip: { callbacks: {
+        label: c => ` ${c.dataset.label}: ${pct(c.parsed.x / 100)} (${int(c.dataset.raw[c.dataIndex])} SKUs)` } } },
+      scales: { x: { stacked: true, max: 100, border: { display: false }, ticks: { callback: v => v + "%" } },
+                y: { stacked: true, grid: { display: false }, border: { color: css("--axis") }, ticks: { color: css("--ink") } } } }
+  });
+}
+
+function renderTipos() {
+  const S = SUG.filter(s => (!state.loja || s.origem === state.loja || s.destino === state.loja) && (!state.cat || s.cat === state.cat));
+  const cores = { "Excesso": "--tipo-exc", "Parado 180d": "--tipo-par", "Pré-vencido": "--tipo-pre" };
+  $("#tipos").innerHTML = ["Pré-vencido", "Parado 180d", "Excesso"].map(t => {
+    const x = S.filter(s => s.tipo === t), on = !state.tipo || state.tipo === t;
+    return `<div class="tipo" style="--c:var(${cores[t]});opacity:${on ? 1 : .45}"><span class="lbl">${t}</span>
+      <b>${brlK(sum(x, s => s.custo_total))}</b><span class="sub">${int(x.length)} sugestões · ${int(sum(x, s => s.qtd))} un · ${int(x.filter(s => s.critico).length)} para destinos críticos</span></div>`;
+  }).join("");
+}
+
+function renderTable() {
+  let S = sugs();
+  if (state.soCrit) S = S.filter(s => s.critico);
+  if (state.busca) S = S.filter(s => s.desc.toLowerCase().includes(state.busca) || String(s.cod).includes(state.busca));
+  const k = state.sort, d = state.dir;
+  S.sort((a, b) => (a[k] > b[k] ? 1 : a[k] < b[k] ? -1 : 0) * d);
+  const cores = { "Excesso": "--tipo-exc", "Parado 180d": "--tipo-par", "Pré-vencido": "--tipo-pre" };
+  const max = 200;
+  $("#tbody").innerHTML = S.slice(0, max).map(s => `<tr>
+    <td><span class="pill" style="--c:var(${cores[s.tipo]})">${s.tipo}</span></td>
+    <td>Loja ${esc(s.origem)}</td><td class="arrow">→</td><td>Loja ${esc(s.destino)}</td>
+    <td title="Cód. ${esc(s.cod)}">${esc(s.desc)}</td><td>${esc(s.cat)}</td>
+    <td class="num">${int(s.qtd)}</td><td class="num">${s.custo_total.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+    <td class="num">${s.cob_antes.toLocaleString("pt-BR")} d</td><td class="num">${s.cob_depois.toLocaleString("pt-BR")} d</td>
+    <td>${s.critico ? '<span class="crit">Crítico</span>' : ""}</td></tr>`).join("")
+    || `<tr><td colspan="11" class="sub" style="padding:18px">Nenhuma sugestão com esses filtros.</td></tr>`;
+  $("#tblInfo").textContent = S.length > max ? `Mostrando ${max} de ${int(S.length)} · ordene clicando nas colunas` : `${int(S.length)} sugestões`;
+  document.querySelectorAll("th[data-k]").forEach(th => th.setAttribute("aria-sort", th.dataset.k === k ? (d > 0 ? "ascending" : "descending") : "none"));
+}
+</script>
+</body>
+</html>
